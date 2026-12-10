@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 
 import 'room_list_page.dart';
 import 'room_type.dart';
@@ -46,33 +49,54 @@ class _BookingFormPageState extends State<BookingFormPage> {
     });
   }
 
-  void _submit() {
-    final formIsValid = _formKey.currentState!.validate();
-    final dateError = validateCheckIn(_checkIn);
-    final policyError = validateAgreement(_accepted);
-    setState(() {
-      _dateError = dateError;
-      _policyError = policyError;
-    });
-    if (!formIsValid || dateError != null || policyError != null) return;
+  Future<void> _submit() async {
+  final formIsValid = _formKey.currentState!.validate();
+  final dateError = validateCheckIn(_checkIn);
+  final policyError = validateAgreement(_accepted);
+  setState(() {
+    _dateError = dateError;
+    _policyError = policyError;
+  });
+  if (!formIsValid || dateError != null || policyError != null) return;
 
-    final guest = _nameController.text.trim();
-    final checkInText =
-        MaterialLocalizations.of(context).formatShortDate(_checkIn!);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Booking saved for $guest')),
+  final guest = _nameController.text.trim();
+  final checkInText =
+      MaterialLocalizations.of(context).formatShortDate(_checkIn!);
+  final messenger = ScaffoldMessenger.of(context);
+
+  try {
+    await FirebaseFirestore.instance.collection('reservations').add({
+      'userId': FirebaseAuth.instance.currentUser?.uid,
+      'guestName': guest,
+      'phone': _phoneController.text.trim(),
+      'checkIn': Timestamp.fromDate(_checkIn!),
+      'guests': _guests.round(),
+      'roomType': _room.name,
+      'breakfast': _breakfast,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  } on FirebaseException catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not save booking: ${e.message}')),
     );
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => RoomListPage(
-          preferred: _room,
-          guests: _guests.round(),
-          checkIn: checkInText,
-        ),
-      ),
-    );
+    return;
   }
+
+  if (!mounted) return;
+  messenger.showSnackBar(
+    SnackBar(content: Text('Booking saved for $guest')),
+  );
+  Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => RoomListPage(
+        preferred: _room,
+        guests: _guests.round(),
+        checkIn: checkInText,
+      ),
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +109,16 @@ class _BookingFormPageState extends State<BookingFormPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Book a Room')),
+      appBar: AppBar(
+  title: const Text('Book a Room'),
+  actions: [
+    IconButton(
+      icon: const Icon(Icons.logout),
+      tooltip: 'Log out',
+      onPressed: () => FirebaseAuth.instance.signOut(),
+    ),
+  ],
+),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
