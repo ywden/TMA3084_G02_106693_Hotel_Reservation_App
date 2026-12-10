@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'ai_page.dart';
-
+import 'map_page.dart';
 import 'room_list_page.dart';
 import 'room_type.dart';
 import 'validators.dart';
@@ -118,6 +118,14 @@ class _BookingFormPageState extends State<BookingFormPage> {
   onPressed: () => Navigator.push(
     context,
     MaterialPageRoute<void>(builder: (_) => const AiPage()),
+  ),
+),
+IconButton(
+  icon: const Icon(Icons.map),
+  tooltip: 'Hotel map',
+  onPressed: () => Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => const MapPage()),
   ),
 ),
     IconButton(
