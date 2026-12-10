@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'ai_page.dart';
 
 import 'room_list_page.dart';
 import 'room_type.dart';
@@ -112,6 +112,14 @@ class _BookingFormPageState extends State<BookingFormPage> {
       appBar: AppBar(
   title: const Text('Book a Room'),
   actions: [
+    IconButton(
+  icon: const Icon(Icons.smart_toy),
+  tooltip: 'Ask Gemini',
+  onPressed: () => Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => const AiPage()),
+  ),
+),
     IconButton(
       icon: const Icon(Icons.logout),
       tooltip: 'Log out',
