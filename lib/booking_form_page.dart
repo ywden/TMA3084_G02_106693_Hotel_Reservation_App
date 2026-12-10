@@ -7,8 +7,19 @@ import 'room_list_page.dart';
 import 'room_type.dart';
 import 'validators.dart';
 
+Future<void> saveToFirestore(Map<String, dynamic> data) {
+  return FirebaseFirestore.instance.collection('reservations').add({
+    ...data,
+    'checkIn': Timestamp.fromDate(data['checkIn'] as DateTime),
+    'userId': FirebaseAuth.instance.currentUser?.uid,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+}
+
 class BookingFormPage extends StatefulWidget {
-  const BookingFormPage({super.key});
+  const BookingFormPage({super.key, this.saveReservation = saveToFirestore});
+
+  final Future<void> Function(Map<String, dynamic> data) saveReservation;
 
   @override
   State<BookingFormPage> createState() => _BookingFormPageState();
@@ -64,20 +75,18 @@ class _BookingFormPageState extends State<BookingFormPage> {
       MaterialLocalizations.of(context).formatShortDate(_checkIn!);
   final messenger = ScaffoldMessenger.of(context);
 
-  try {
-    await FirebaseFirestore.instance.collection('reservations').add({
-      'userId': FirebaseAuth.instance.currentUser?.uid,
+    try {
+    await widget.saveReservation({
       'guestName': guest,
       'phone': _phoneController.text.trim(),
-      'checkIn': Timestamp.fromDate(_checkIn!),
+      'checkIn': _checkIn!,
       'guests': _guests.round(),
       'roomType': _room.name,
       'breakfast': _breakfast,
-      'createdAt': FieldValue.serverTimestamp(),
     });
-  } on FirebaseException catch (e) {
+  } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Could not save booking: ${e.message}')),
+      SnackBar(content: Text('Could not save booking: $e')),
     );
     return;
   }
