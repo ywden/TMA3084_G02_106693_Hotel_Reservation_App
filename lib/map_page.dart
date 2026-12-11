@@ -4,6 +4,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:free_map/free_map.dart';
 import 'package:geolocator/geolocator.dart';
 
+import 'nearest_hotel.dart';
+
 class Hotel {
   const Hotel(this.name, this.lat, this.lng);
   final String name;
@@ -92,7 +94,7 @@ class _MapPageState extends State<MapPage> {
     setState(() => _me = LatLng(p.latitude, p.longitude));
     _map.move(LatLng(best!.lat, best.lng), 15);
     _say('Nearest hotel: ${best.name} '
-        '(${(bestDistance / 1000).toStringAsFixed(1)} km away)');
+        '(${formatDistance(bestDistance)} away)');
   }
 
   @override
