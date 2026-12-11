@@ -24,8 +24,7 @@ class GeminiService implements AiService {
 }
 
 class AiPage extends StatefulWidget {
-  const AiPage({super.key, AiService? service})
-      : service = service ?? null;
+    const AiPage({super.key, this.service});
 
   final AiService? service;
 
