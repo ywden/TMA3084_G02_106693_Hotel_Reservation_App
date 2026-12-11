@@ -1,11 +1,25 @@
 import 'package:flutter/material.dart';
-
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'ai_page.dart';
+import 'map_page.dart';
 import 'room_list_page.dart';
 import 'room_type.dart';
 import 'validators.dart';
 
+Future<void> saveToFirestore(Map<String, dynamic> data) {
+  return FirebaseFirestore.instance.collection('reservations').add({
+    ...data,
+    'checkIn': Timestamp.fromDate(data['checkIn'] as DateTime),
+    'userId': FirebaseAuth.instance.currentUser?.uid,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+}
+
 class BookingFormPage extends StatefulWidget {
-  const BookingFormPage({super.key});
+  const BookingFormPage({super.key, this.saveReservation = saveToFirestore});
+
+  final Future<void> Function(Map<String, dynamic> data) saveReservation;
 
   @override
   State<BookingFormPage> createState() => _BookingFormPageState();
@@ -46,33 +60,52 @@ class _BookingFormPageState extends State<BookingFormPage> {
     });
   }
 
-  void _submit() {
-    final formIsValid = _formKey.currentState!.validate();
-    final dateError = validateCheckIn(_checkIn);
-    final policyError = validateAgreement(_accepted);
-    setState(() {
-      _dateError = dateError;
-      _policyError = policyError;
-    });
-    if (!formIsValid || dateError != null || policyError != null) return;
+  Future<void> _submit() async {
+  final formIsValid = _formKey.currentState!.validate();
+  final dateError = validateCheckIn(_checkIn);
+  final policyError = validateAgreement(_accepted);
+  setState(() {
+    _dateError = dateError;
+    _policyError = policyError;
+  });
+  if (!formIsValid || dateError != null || policyError != null) return;
 
-    final guest = _nameController.text.trim();
-    final checkInText =
-        MaterialLocalizations.of(context).formatShortDate(_checkIn!);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Booking saved for $guest')),
+  final guest = _nameController.text.trim();
+  final checkInText =
+      MaterialLocalizations.of(context).formatShortDate(_checkIn!);
+  final messenger = ScaffoldMessenger.of(context);
+
+    try {
+    await widget.saveReservation({
+      'guestName': guest,
+      'phone': _phoneController.text.trim(),
+      'checkIn': _checkIn!,
+      'guests': _guests.round(),
+      'roomType': _room.name,
+      'breakfast': _breakfast,
+    });
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not save booking: $e')),
     );
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => RoomListPage(
-          preferred: _room,
-          guests: _guests.round(),
-          checkIn: checkInText,
-        ),
-      ),
-    );
+    return;
   }
+
+  if (!mounted) return;
+  messenger.showSnackBar(
+    SnackBar(content: Text('Booking saved for $guest')),
+  );
+  Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => RoomListPage(
+        preferred: _room,
+        guests: _guests.round(),
+        checkIn: checkInText,
+      ),
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +118,32 @@ class _BookingFormPageState extends State<BookingFormPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Book a Room')),
+      appBar: AppBar(
+  title: const Text('Book a Room'),
+  actions: [
+    IconButton(
+  icon: const Icon(Icons.smart_toy),
+  tooltip: 'Ask Gemini',
+  onPressed: () => Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => const AiPage()),
+  ),
+),
+IconButton(
+  icon: const Icon(Icons.map),
+  tooltip: 'Hotel map',
+  onPressed: () => Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => const MapPage()),
+  ),
+),
+    IconButton(
+      icon: const Icon(Icons.logout),
+      tooltip: 'Log out',
+      onPressed: () => FirebaseAuth.instance.signOut(),
+    ),
+  ],
+),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
